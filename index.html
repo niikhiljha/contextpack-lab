@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ContextPack Lab — pack the most useful context into your token budget</title>
+<meta name="description" content="Your AI can only read so much at once. ContextPack Lab compares four ways to pack documents, history and tool results into a token budget — naive top-k, value density, exact knapsack and MMR — and proves which one wins.">
+<style>
+:root{--bg:#0b0f17;--panel:#121826;--panel2:#171f31;--line:#26314a;--text:#e8edf7;--muted:#93a1bb;--accent:#5eead4;--accent2:#818cf8;--warn:#fbbf24;--bad:#f87171;--good:#34d399}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1100px 500px at 80% -10%,#1c2a4d 0,var(--bg) 55%);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.12;margin:6px 0 10px;letter-spacing:-.02em}
+h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:var(--muted);max-width:760px;font-size:17px;margin:0 0 8px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:13px;color:var(--accent);background:rgba(94,234,212,.07)}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:18px;margin-top:22px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}
+.card p.sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 10px;font:inherit;font-size:14px;width:100%}
+input[type=range]{padding:0;accent-color:var(--accent)}
+input[type=checkbox]{width:auto;accent-color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:linear-gradient(90deg,#0d9488,#4f46e5);border:none;color:#fff;font-weight:600}
+button.preset{flex:1 1 46%}
+button.preset.active{border-color:var(--accent);color:var(--accent)}
+.val{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.tablewrap{overflow-x:auto}
+td input,td select{padding:5px 7px;font-size:13px}
+td input[type=number]{width:92px}
+td input.name{min-width:150px}
+td input.group{width:96px}
+.del{background:none;border:none;color:var(--bad);font-size:17px;padding:2px 6px}
+.strats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:900px){.strats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.strats{grid-template-columns:1fr}}
+.strat{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;text-align:left;width:100%}
+.strat:hover{border-color:var(--accent2)}
+.strat.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.strat .nm{font-weight:700;font-size:15px}
+.strat .ds{color:var(--muted);font-size:12.5px;min-height:34px}
+.strat .big{font-size:27px;font-weight:800;margin:6px 0 0;font-variant-numeric:tabular-nums}
+.strat .unit{color:var(--muted);font-size:12px}
+.strat .meta{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.7}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:rgba(52,211,153,.15);color:var(--good);vertical-align:2px;margin-left:6px}
+.badge.warn{background:rgba(251,191,36,.15);color:var(--warn)}
+.bar{display:flex;height:34px;border-radius:9px;overflow:hidden;border:1px solid var(--line);background:#0a0e16;margin:10px 0 6px}
+.bar div{height:100%;border-right:1px solid rgba(0,0,0,.45);overflow:hidden;white-space:nowrap;font-size:11px;color:#081018;padding:8px 6px;font-weight:600}
+.legend{font-size:12.5px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:13px;background:var(--panel2)}
+.chip.out{color:var(--muted);text-decoration:line-through}
+.chip .r{color:var(--accent);font-weight:700}
+.chip.out .r{color:var(--bad)}
+.verdict{font-size:16px;background:rgba(94,234,212,.07);border:1px solid rgba(94,234,212,.35);border-radius:12px;padding:13px 15px;margin-bottom:14px}
+.verdict b{color:var(--accent)}
+.err{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.45);border-radius:12px;padding:12px 15px;color:#fecaca;display:none;margin-bottom:14px}
+.order{counter-reset:step;list-style:none;padding:0;margin:8px 0}
+.order li{padding:6px 0 6px 38px;position:relative;border-bottom:1px dashed var(--line);font-size:14px}
+.order li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:5px;width:25px;height:25px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);text-align:center;font-size:12.5px;line-height:25px;color:var(--accent);font-weight:700}
+footer{color:var(--muted);font-size:13.5px;margin-top:26px}
+a{color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:#0f172a;border:1px solid var(--accent);color:var(--text);border-radius:11px;padding:11px 18px;font-size:14px;transition:transform .25s;z-index:9;max-width:92vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:5px 14px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">Context engineering, measured</span>
+  <h1>ContextPack <span class="grad">Lab</span></h1>
+  <p class="lede">Your AI can only read so much at once. When documents, chat history and tool results add up to more than the token budget, something has to be left out. This lab packs the most useful pieces in — four different ways — and proves which method wins on <em>your</em> numbers.</p>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2>1 · Pick a situation</h2>
+        <p class="sub">Or edit everything below — it all recalculates live.</p>
+        <div class="row" id="presets"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="randomise" type="button">🎲 Randomise items</button>
+          <button id="addItem" type="button">+ Add item</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2 · The budget</h2>
+        <p class="sub">What is left for context after the system prompt and the reply?</p>
+        <label>Context window <span class="val" id="windowVal"></span></label>
+        <input type="range" id="window" min="4000" max="256000" step="1000">
+        <label>System prompt tokens</label>
+        <input type="number" id="system" min="0" step="100">
+        <label>Reserved for the reply (output)</label>
+        <input type="number" id="reserve" min="0" step="100">
+        <label>Diversity pressure (MMR λ) <span class="val" id="lambdaVal"></span></label>
+        <input type="range" id="lambda" min="0" max="1" step="0.05">
+        <label>Input price, USD per 1M tokens</label>
+        <input type="number" id="price" min="0" step="0.1">
+        <dl class="kv" style="margin-top:14px">
+          <dt>Usable context budget</dt><dd id="kvBudget">–</dd>
+          <dt>Candidates total</dt><dd id="kvCandidates">–</dd>
+          <dt>Pinned (always in)</dt><dd id="kvPinned">–</dd>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Paste text, get its token size</h2>
+        <p class="sub">Rough estimate (≈4 characters per token). Adds it as a candidate item.</p>
+        <textarea id="pasteText" rows="4" placeholder="Paste a document chunk, tool result or chat excerpt…"></textarea>
+        <div class="row" style="margin-top:9px">
+          <span class="legend" id="pasteEstimate">0 tokens estimated</span>
+          <button id="pasteAdd" type="button" class="primary">Add as item</button>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <div class="err" id="errBox" role="alert"></div>
+      <section class="card">
+        <h2>3 · Candidate pieces</h2>
+        <p class="sub">Relevance 0–100 is your retrieval score. Same <b>group</b> = near-duplicates (smart methods keep only one). <b>Pin</b> = must always be included.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Piece</th><th>Kind</th><th>Tokens</th><th>Relevance</th><th>Group</th><th>Pin</th><th></th></tr></thead>
+          <tbody id="itemsBody"></tbody>
+        </table></div>
+      </section>
+
+      <section class="card">
+        <h2>4 · Four ways to pack it</h2>
+        <p class="sub">Click a method to inspect exactly what it kept and dropped.</p>
+        <div class="verdict" id="verdict"></div>
+        <div class="strats" id="strats"></div>
+      </section>
+
+      <section class="card">
+        <h2 id="inspectTitle">Inside the pack</h2>
+        <p class="sub" id="inspectSub"></p>
+        <div class="bar" id="packBar"></div>
+        <div class="legend" id="packLegend"></div>
+        <h3 style="font-size:15px;margin:16px 0 2px">Kept</h3>
+        <div class="chips" id="keptChips"></div>
+        <h3 style="font-size:15px;margin:12px 0 2px">Left out</h3>
+        <div class="chips" id="droppedChips"></div>
+        <h3 style="font-size:15px;margin:16px 0 2px">Suggested reading order</h3>
+        <p class="sub">Models pay most attention to the start and end of the context, so the strongest pieces go there and the weakest sit in the middle.</p>
+        <ol class="order" id="orderList"></ol>
+      </section>
+
+      <section class="card">
+        <h2>Take it with you</h2>
+        <p class="sub">Exports carry the full comparison. The Python snippet is a drop-in packer for your own agent.</p>
+        <div class="row">
+          <button id="dlJson" type="button">Download JSON</button>
+          <button id="dlCsv" type="button">Download CSV</button>
+          <button id="dlMd" type="button">Download Markdown</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="copyReport" type="button">Copy report</button>
+          <button id="copyPython" type="button">Copy Python packer</button>
+          <button id="shareLink" type="button">Copy share link</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="serverCheck" type="button" class="primary">Cross-check on the server API</button>
+        </div>
+        <p class="legend" id="serverResult" style="margin-top:9px"></p>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    Built by Nikhil Kumar Jha, Software Engineer. Same engine in the browser, the
+    <a href="/api/pack">serverless API</a> and a FastAPI backend in the repo.
+    Exact packing is a group-aware knapsack solved by dynamic programming over relevance value.
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const KINDS=["document","history","tool","memory","code"];
+const KIND_COLOR={document:"#5eead4",history:"#818cf8",tool:"#fbbf24",memory:"#f472b6",code:"#38bdf8"};
+const STRAT_META={
+ naive:{name:"Naive top-k",desc:"Highest relevance first. What most RAG pipelines do today."},
+ density:{name:"Value density",desc:"Most relevance per token first. Small, sharp pieces win."},
+ optimal:{name:"Exact optimum",desc:"Knapsack DP: provably the most relevance that fits."},
+ mmr:{name:"MMR diversity",desc:"Relevance minus a penalty for repeating the same kind."}};
+const PRESETS={
+ "Support agent":{window_tokens:32000,system_tokens:1200,output_reserve:2000,mmr_lambda:.35,price_per_million:3,items:[
+  ["Account summary","memory",900,81,1,""],["Refund policy (current)","document",4200,92,0,"refund"],
+  ["Refund policy (old version)","document",3900,88,0,"refund"],["Shipping FAQ","document",2600,74,0,""],
+  ["Order status tool result","tool",1800,85,0,""],["Chat history so far","history",6500,68,0,""],
+  ["Warranty terms","document",3100,57,0,""],["Product manual, chapter 4","document",7800,63,0,""],
+  ["Escalation playbook","document",2400,79,0,""],["Sentiment notes","memory",1100,34,0,""],
+  ["Previous ticket thread","history",5200,71,0,""],["Pricing table","document",1600,66,0,""]]},
+ "Coding agent":{window_tokens:128000,system_tokens:3000,output_reserve:8000,mmr_lambda:.3,price_per_million:3,items:[
+  ["Repo map","code",5200,88,1,""],["auth/session.py","code",9400,94,0,"auth"],
+  ["auth/session.py (older commit)","code",9100,90,0,"auth"],["api/routes.py","code",15200,82,0,""],
+  ["tests/test_auth.py","code",6800,86,0,""],["README.md","document",3400,55,0,""],
+  ["Stack trace tool output","tool",2900,91,0,""],["Conversation history","history",18400,64,0,""],
+  ["db/models.py","code",12700,73,0,""],["Recent PR discussion","history",5600,69,0,""],
+  ["Lint report","tool",2100,48,0,""],["utils/helpers.py","code",8900,61,0,""]]},
+ "Research agent":{window_tokens:64000,system_tokens:2000,output_reserve:6000,mmr_lambda:.45,price_per_million:3,items:[
+  ["Research brief","memory",1400,95,1,""],["Paper A: full text","document",21400,89,0,"paper-a"],
+  ["Paper A: abstract + intro","document",3800,84,0,"paper-a"],["Paper B: full text","document",19800,81,0,""],
+  ["Paper C: results section","document",7200,87,0,""],["Web search results","tool",4600,72,0,""],
+  ["Interview transcript","history",15800,76,0,""],["Dataset summary stats","tool",2600,83,0,""],
+  ["Blog post roundup","document",5400,52,0,""],["Prior findings memo","memory",3100,79,0,""]]},
+ "Long chat memory":{window_tokens:16000,system_tokens:900,output_reserve:1500,mmr_lambda:.4,price_per_million:0.6,items:[
+  ["User profile summary","memory",700,90,1,""],["Last 10 messages","history",3800,93,0,""],
+  ["Messages 11-40","history",6900,71,0,""],["Messages 41-90 (summary)","memory",2200,66,0,""],
+  ["Open tasks list","memory",600,84,0,""],["Calendar tool result","tool",1300,58,0,""],
+  ["Shared document","document",4700,77,0,""],["Old preferences note","memory",900,44,0,""]]}};
+let state=null, selected="optimal", lastResult=null;
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString("en-IN");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
+function loadPreset(name){
+ const p=PRESETS[name];
+ state={window_tokens:p.window_tokens,system_tokens:p.system_tokens,output_reserve:p.output_reserve,
+  mmr_lambda:p.mmr_lambda,price_per_million:p.price_per_million,
+  items:p.items.map(a=>({name:a[0],kind:a[1],tokens:a[2],relevance:a[3],pinned:!!a[4],group:a[5]}))};
+ document.querySelectorAll("#presets button").forEach(b=>b.classList.toggle("active",b.textContent===name));
+ syncControls(); renderItems(); update();
+}
+function syncControls(){
+ $("window").value=state.window_tokens;$("system").value=state.system_tokens;
+ $("reserve").value=state.output_reserve;$("lambda").value=state.mmr_lambda;$("price").value=state.price_per_million;
+}
+/* ---- engine: mirrors backend/engine.py exactly ---- */
+function greedy(optional,room,key,respect,pinnedGroups){
+ const picked=[],used=new Set();let left=room;
+ for(const it of [...optional].sort(key)){
+  if(it.tokens>left)continue;
+  if(respect&&it.group&&used.has(it.group))continue;
+  picked.push(it);left-=it.tokens;if(it.group)used.add(it.group);}
+ return picked;}
+function optimal(optional,room,pinnedGroups){
+ const groups=new Map();
+ for(const it of optional){
+  const k=it.group||"__solo__"+it.name;
+  if(!groups.has(k))groups.set(k,[]);groups.get(k).push(it);}
+ let dp=new Map([[0,[0,[]]]]);
+ for(const options of groups.values()){
+  const nxt=new Map(dp);
+  for(const [value,[tokens,names]] of dp)for(const it of options){
+   let gain=it.relevance;
+   if(it.group&&pinnedGroups.has(it.group))gain=Math.max(0,gain-pinnedGroups.get(it.group));
+   const nv=value+gain,nt=tokens+it.tokens;
+   if(nt>room)continue;
+   const cand=[...names,it.name],cur=nxt.get(nv);
+   if(!cur||nt<cur[0]||(nt===cur[0]&&cand.join("\n")<cur[1].join("\n")))nxt.set(nv,[nt,cand]);}
+  dp=nxt;}
+ let best=0;for(const v of dp.keys())if(v>best||(v===best&&dp.get(v)[0]<dp.get(best)[0]))best=v;
+ const byName=new Map(optional.map(i=>[i.name,i]));
+ return dp.get(best)[1].map(n=>byName.get(n));}
+function mmr(optional,room,lam,pinned,pinnedGroups){
+ const picked=[],used=new Set(),kindCount={};let left=room;
+ for(const it of pinned)kindCount[it.kind]=(kindCount[it.kind]||0)+1;
+ const pool=[...optional];
+ while(pool.length){
+  let best=null,bestRank=null;
+  for(const it of pool){
+   if(it.tokens>left)continue;
+   if(it.group&&used.has(it.group))continue;
+   const redundancy=Math.min(1,0.35*(kindCount[it.kind]||0));
+   const rank=[it.relevance/100-lam*redundancy,it.relevance,-it.tokens];
+   if(!bestRank||rank[0]>bestRank[0]||(rank[0]===bestRank[0]&&(rank[1]>bestRank[1]||(rank[1]===bestRank[1]&&rank[2]>bestRank[2])))){best=it;bestRank=rank;}}
+  if(!best)break;
+  picked.push(best);pool.splice(pool.indexOf(best),1);left-=best.tokens;
+  kindCount[best.kind]=(kindCount[best.kind]||0)+1;
+  if(best.group)used.add(best.group);}
+ return picked;}
+function metrics(picked,pinned,items,budget,price){
+ const chosen=[...pinned,...picked];
+ const used=chosen.reduce((s,i)=>s+i.tokens,0),rel=chosen.reduce((s,i)=>s+i.relevance,0);
+ const names=new Set(chosen.map(i=>i.name));
+ const dropped=items.filter(i=>!names.has(i.name));
+ const seen=new Set();let waste=0;
+ for(const it of [...chosen].sort((a,b)=>b.relevance-a.relevance))
+  if(it.group){if(seen.has(it.group))waste+=it.tokens;seen.add(it.group);}
+ const groupBest={};let effective=0;
+ for(const it of chosen){
+  if(it.group)groupBest[it.group]=Math.max(groupBest[it.group]||0,it.relevance);
+  else effective+=it.relevance;}
+ effective+=Object.values(groupBest).reduce((a,b)=>a+b,0);
+ return{effective_relevance:effective,picked:chosen.map(i=>i.name),dropped:dropped.map(i=>i.name),tokens_used:used,budget,
+  utilisation_pct:budget?Math.round(1000*used/budget)/10:0,total_relevance:rel,
+  relevance_per_1k_tokens:used?Math.round(100000*rel/used)/100:0,
+  high_relevance_dropped:dropped.filter(i=>i.relevance>=80).length,
+  duplicate_waste_tokens:waste,
+  cost_per_request_usd:Math.round(price*used/1e6*1e6)/1e6,
+  cost_per_10k_requests_usd:Math.round(price*used/100*100)/100};}
+function suggestedOrder(chosen){
+ const ranked=[...chosen].sort((a,b)=>b.relevance-a.relevance||a.tokens-b.tokens||a.name.localeCompare(b.name));
+ const front=[],back=[];
+ ranked.forEach((it,i)=>(i%2===0?front:back).push(it.name));
+ return [...front,...back.reverse()];}
+function pack(s){
+ const budget=s.window_tokens-s.system_tokens-s.output_reserve;
+ if(budget<=0)throw new Error("System prompt + output reserve leaves no room for context.");
+ const names=new Set();
+ for(const it of s.items){
+  if(!it.name.trim())throw new Error("Every piece needs a name.");
+  if(names.has(it.name))throw new Error("Duplicate piece name: "+it.name);
+  names.add(it.name);
+  if(!(it.tokens>0))throw new Error(it.name+": tokens must be positive.");
+  if(it.relevance<0||it.relevance>100)throw new Error(it.name+": relevance must be 0–100.");}
+ const pinned=s.items.filter(i=>i.pinned),optional=s.items.filter(i=>!i.pinned);
+ const pinnedTokens=pinned.reduce((a,i)=>a+i.tokens,0);
+ const pinnedGroups=new Map(pinned.filter(i=>i.group).map(i=>[i.group,i.relevance]));
+ const room=Math.max(0,budget-pinnedTokens);
+ const strats={
+  naive:greedy(optional,room,(a,b)=>b.relevance-a.relevance||a.tokens-b.tokens||a.name.localeCompare(b.name),false,pinnedGroups),
+  density:greedy(optional,room,(a,b)=>b.relevance/b.tokens-a.relevance/a.tokens||b.relevance-a.relevance||a.name.localeCompare(b.name),true,pinnedGroups),
+  optimal:optimal(optional,room,pinnedGroups),
+  mmr:mmr(optional,room,s.mmr_lambda,pinned,pinnedGroups)};
+ const results={};
+ for(const k in strats)results[k]=metrics(strats[k],pinned,s.items,budget,s.price_per_million);
+ const bestRel=Math.max(...Object.values(results).map(r=>r.effective_relevance));
+ for(const k in results)results[k].efficiency_vs_best_pct=bestRel?Math.round(1000*results[k].effective_relevance/bestRel)/10:100;
+ let recommended="optimal";
+ if(results.mmr.effective_relevance>=0.98*results.optimal.effective_relevance&&results.mmr.tokens_used<results.optimal.tokens_used)recommended="mmr";
+ const byName=new Map(s.items.map(i=>[i.name,i]));
+ return{budget_tokens:budget,pinned_tokens:pinnedTokens,pinned_overflow:pinnedTokens>budget,
+  candidate_tokens:s.items.reduce((a,i)=>a+i.tokens,0),candidate_count:s.items.length,
+  strategies:results,recommended,
+  suggested_order:suggestedOrder(results[recommended].picked.map(n=>byName.get(n))),
+  naive_vs_recommended:{relevance_gain:results[recommended].effective_relevance-results.naive.effective_relevance,
+   tokens_saved:results.naive.tokens_used-results[recommended].tokens_used,
+   cost_saved_per_10k_usd:Math.round((results.naive.cost_per_10k_requests_usd-results[recommended].cost_per_10k_requests_usd)*100)/100}};}
+/* ---- UI ---- */
+function renderItems(){
+ const tb=$("itemsBody");tb.innerHTML="";
+ state.items.forEach((it,idx)=>{
+  const tr=document.createElement("tr");
+  tr.innerHTML=`<td><input class="name" value="${esc(it.name)}" aria-label="Piece name"></td>
+   <td><select aria-label="Kind">${KINDS.map(k=>`<option ${k===it.kind?"selected":""}>${k}</option>`).join("")}</select></td>
+   <td><input type="number" min="1" step="100" value="${it.tokens}" aria-label="Tokens"></td>
+   <td><input type="number" min="0" max="100" value="${it.relevance}" aria-label="Relevance"></td>
+   <td><input class="group" value="${esc(it.group)}" placeholder="—" aria-label="Duplicate group"></td>
+   <td><input type="checkbox" ${it.pinned?"checked":""} aria-label="Pinned"></td>
+   <td><button class="del" type="button" title="Remove">×</button></td>`;
+  const [nameEl,kindEl,tokEl,relEl,groupEl,pinEl]=tr.querySelectorAll("input,select");
+  nameEl.oninput=e=>{it.name=e.target.value;update();};
+  kindEl.onchange=e=>{it.kind=e.target.value;update();};
+  tokEl.oninput=e=>{it.tokens=parseInt(e.target.value)||0;update();};
+  relEl.oninput=e=>{it.relevance=parseInt(e.target.value)||0;update();};
+  groupEl.oninput=e=>{it.group=e.target.value.trim();update();};
+  pinEl.onchange=e=>{it.pinned=e.target.checked;update();};
+  tr.querySelector(".del").onclick=()=>{
+   if(state.items.length<=1){toast("Keep at least one piece.");return;}
+   state.items.splice(idx,1);renderItems();update();};
+  tb.appendChild(tr);});
+}
+function update(){
+ $("windowVal").textContent=fmt(state.window_tokens)+" tokens";
+ $("lambdaVal").textContent=state.mmr_lambda.toFixed(2);
+ let r;
+ try{r=pack(state);$("errBox").style.display="none";}
+ catch(e){$("errBox").textContent=e.message;$("errBox").style.display="block";lastResult=null;return;}
+ lastResult=r;
+ $("kvBudget").textContent=fmt(r.budget_tokens)+" tokens";
+ $("kvCandidates").textContent=fmt(r.candidate_tokens)+" tokens · "+r.candidate_count+" pieces";
+ $("kvPinned").textContent=fmt(r.pinned_tokens)+" tokens"+(r.pinned_overflow?" ⚠ over budget":"");
+ const rec=r.strategies[r.recommended],nv=r.naive_vs_recommended;
+ $("verdict").innerHTML=r.pinned_overflow
+  ?`<b>Pinned pieces alone overflow the budget</b> by ${fmt(r.pinned_tokens-r.budget_tokens)} tokens. Unpin something or widen the window.`
+  :`Recommended: <b>${STRAT_META[r.recommended].name}</b> — effective relevance <b>${rec.effective_relevance}</b> in ${fmt(rec.tokens_used)} tokens.`+
+   (nv.relevance_gain>0?` That is <b>+${nv.relevance_gain} relevance</b> over naive top-k`:" Naive top-k already matches it")+
+   (nv.tokens_saved>0?`, using ${fmt(nv.tokens_saved)} fewer tokens (saves $${nv.cost_saved_per_10k_usd.toLocaleString("en-US")} per 10k requests).`:
+    nv.tokens_saved<0?`, using ${fmt(-nv.tokens_saved)} more of the budget you already pay to reserve.`:" at the same token cost.");
+ const box=$("strats");box.innerHTML="";
+ for(const key of ["naive","density","optimal","mmr"]){
+  const s=r.strategies[key],b=document.createElement("button");
+  b.type="button";b.className="strat"+(key===selected?" sel":"");
+  b.innerHTML=`<div class="nm">${STRAT_META[key].name}${key===r.recommended?'<span class="badge">recommended</span>':""}</div>
+   <div class="ds">${STRAT_META[key].desc}</div>
+   <div class="big">${s.effective_relevance}</div><div class="unit">effective relevance (duplicates counted once) · ${s.efficiency_vs_best_pct}% of best</div>
+   <div class="meta">${fmt(s.tokens_used)} / ${fmt(s.budget)} tokens (${s.utilisation_pct}%)<br>
+   ${s.relevance_per_1k_tokens} relevance per 1k tokens<br>
+   $${s.cost_per_10k_requests_usd.toLocaleString("en-US")} per 10k requests
+   ${s.duplicate_waste_tokens?`<br><span style="color:var(--warn)">⚠ ${fmt(s.duplicate_waste_tokens)} tokens on duplicates</span>`:""}
+   ${s.high_relevance_dropped?`<br><span style="color:var(--bad)">${s.high_relevance_dropped} high-relevance piece(s) dropped</span>`:""}</div>`;
+  b.onclick=()=>{selected=key;update();};
+  box.appendChild(b);}
+ inspect(r);
+}
+function inspect(r){
+ const s=r.strategies[selected],byName=new Map(state.items.map(i=>[i.name,i]));
+ $("inspectTitle").textContent="Inside the pack — "+STRAT_META[selected].name;
+ $("inspectSub").textContent=`${s.picked.length} of ${r.candidate_count} pieces kept · ${fmt(s.tokens_used)} tokens · $${s.cost_per_request_usd} per request at your price.`;
+ const bar=$("packBar");bar.innerHTML="";
+ for(const name of s.picked){
+  const it=byName.get(name),d=document.createElement("div");
+  d.style.width=(100*it.tokens/r.budget_tokens)+"%";
+  d.style.background=KIND_COLOR[it.kind];
+  d.title=`${it.name} — ${fmt(it.tokens)} tokens, relevance ${it.relevance}`;
+  d.textContent=it.tokens/r.budget_tokens>0.09?it.name:"";
+  bar.appendChild(d);}
+ const free=r.budget_tokens-s.tokens_used;
+ if(free>0){const d=document.createElement("div");d.style.width=(100*free/r.budget_tokens)+"%";
+  d.style.background="transparent";d.style.color="var(--muted)";d.textContent=free/r.budget_tokens>0.09?fmt(free)+" free":"";bar.appendChild(d);}
+ $("packLegend").innerHTML=KINDS.map(k=>`<span style="color:${KIND_COLOR[k]}">■</span> ${k}`).join(" · ");
+ const chip=(name,out)=>{const it=byName.get(name);
+  return `<span class="chip${out?" out":""}">${esc(name)} <span class="r">${it.relevance}</span> · ${fmt(it.tokens)} tok${it.pinned?" · 📌":""}</span>`;};
+ $("keptChips").innerHTML=s.picked.map(n=>chip(n,false)).join("")||'<span class="legend">Nothing fits.</span>';
+ $("droppedChips").innerHTML=s.dropped.map(n=>chip(n,true)).join("")||'<span class="legend">Nothing left out — everything fits.</span>';
+ const order=selected===r.recommended?r.suggested_order
+  :suggestedOrder(s.picked.map(n=>byName.get(n)));
+ $("orderList").innerHTML=order.map(n=>{const it=byName.get(n);
+  return `<li>${esc(n)} <span class="legend">— relevance ${it.relevance}, ${fmt(it.tokens)} tokens</span></li>`;}).join("");
+}
+function download(name,text,type){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast("Downloaded "+name);}
+async function copyText(text,msg){
+ try{await navigator.clipboard.writeText(text);toast(msg);}
+ catch(e){toast("Copy blocked by the browser — use a download instead.");}}
+function reportMd(){
+ const r=lastResult;if(!r)return "";
+ let md=`# ContextPack Lab report\n\nBudget ${fmt(r.budget_tokens)} tokens · ${r.candidate_count} candidates (${fmt(r.candidate_tokens)} tokens) · recommended: **${STRAT_META[r.recommended].name}**\n\n| Method | Relevance | Tokens | % budget | Rel/1k | $/10k req | Duplicate waste |\n|---|---|---|---|---|---|---|\n`;
+ for(const k of ["naive","density","optimal","mmr"]){const s=r.strategies[k];
+  md+=`| ${STRAT_META[k].name} | ${s.effective_relevance} | ${s.tokens_used} | ${s.utilisation_pct}% | ${s.relevance_per_1k_tokens} | $${s.cost_per_10k_requests_usd} | ${s.duplicate_waste_tokens} |\n`;}
+ md+=`\n## Kept (${STRAT_META[r.recommended].name})\n${r.strategies[r.recommended].picked.map(n=>"- "+n).join("\n")}\n\n## Suggested order\n${r.suggested_order.map((n,i)=>`${i+1}. ${n}`).join("\n")}\n`;
+ return md;}
+const PYTHON_SNIPPET=`def pack_context(items, budget):
+    """Exact group-aware knapsack: most relevance that fits the token budget.
+    items: dicts with name, tokens, relevance, optional pinned / group."""
+    pinned = [i for i in items if i.get("pinned")]
+    room = budget - sum(i["tokens"] for i in pinned)
+    pinned_groups = {i["group"] for i in pinned if i.get("group")}
+    groups = {}
+    for it in items:
+        if it.get("pinned") or (it.get("group") and it["group"] in pinned_groups):
+            continue
+        groups.setdefault(it.get("group") or it["name"], []).append(it)
+    dp = {0: (0, [])}  # relevance -> (tokens, chosen)
+    for options in groups.values():
+        nxt = dict(dp)
+        for value, (tokens, chosen) in dp.items():
+            for it in options:
+                nv, nt = value + it["relevance"], tokens + it["tokens"]
+                if nt <= room and (nv not in nxt or nt < nxt[nv][0]):
+                    nxt[nv] = (nt, chosen + [it])
+        dp = nxt
+    best = max(dp, key=lambda v: (v, -dp[v][0]))
+    return pinned + dp[best][1]`;
+/* ---- wiring ---- */
+for(const name of Object.keys(PRESETS)){
+ const b=document.createElement("button");b.type="button";b.className="preset";b.textContent=name;
+ b.onclick=()=>loadPreset(name);$("presets").appendChild(b);}
+$("window").oninput=e=>{state.window_tokens=+e.target.value;update();};
+$("system").oninput=e=>{state.system_tokens=+e.target.value||0;update();};
+$("reserve").oninput=e=>{state.output_reserve=+e.target.value||0;update();};
+$("lambda").oninput=e=>{state.mmr_lambda=+e.target.value;update();};
+$("price").oninput=e=>{state.price_per_million=+e.target.value||0;update();};
+$("addItem").onclick=()=>{
+ let n=state.items.length+1;
+ while(state.items.some(i=>i.name==="New piece "+n))n++;
+ state.items.push({name:"New piece "+n,kind:"document",tokens:1500,relevance:60,pinned:false,group:""});
+ renderItems();update();};
+$("randomise").onclick=()=>{
+ const names=["Policy doc","Chat history","Tool result","User memory","Manual section","Ticket thread","Search results","Code file","Meeting notes","FAQ page","Data table","Prior summary","Playbook","Transcript","Spec excerpt"];
+ const shuffled=[...names].sort(()=>Math.random()-.5).slice(0,8+Math.floor(Math.random()*6));
+ state.items=shuffled.map((name,i)=>({name,kind:KINDS[Math.floor(Math.random()*KINDS.length)],
+  tokens:300+Math.floor(Math.random()*9000),relevance:25+Math.floor(Math.random()*75),
+  pinned:i===0,group:Math.random()<.25?"dup-"+Math.floor(Math.random()*3):""}));
+ renderItems();update();toast("Random pieces generated — watch the methods diverge.");};
+function estimateTokens(text){return Math.max(0,Math.round(text.length/4));}
+$("pasteText").oninput=e=>{$("pasteEstimate").textContent=fmt(estimateTokens(e.target.value))+" tokens estimated";};
+$("pasteAdd").onclick=()=>{
+ const text=$("pasteText").value.trim();
+ if(!text){toast("Paste some text first.");return;}
+ let n=1;while(state.items.some(i=>i.name==="Pasted text "+n))n++;
+ state.items.push({name:"Pasted text "+n,kind:"document",tokens:Math.max(1,estimateTokens(text)),relevance:70,pinned:false,group:""});
+ $("pasteText").value="";$("pasteEstimate").textContent="0 tokens estimated";
+ renderItems();update();toast("Added as a candidate piece — set its relevance.");};
+$("dlJson").onclick=()=>lastResult&&download("contextpack-report.json",JSON.stringify({input:state,result:lastResult},null,2),"application/json");
+$("dlMd").onclick=()=>lastResult&&download("contextpack-report.md",reportMd(),"text/markdown");
+$("dlCsv").onclick=()=>{if(!lastResult)return;
+ let csv="method,relevance,tokens,utilisation_pct,relevance_per_1k,cost_per_10k_usd,duplicate_waste_tokens,high_relevance_dropped\n";
+ for(const k of ["naive","density","optimal","mmr"]){const s=lastResult.strategies[k];
+  csv+=`${k},${s.effective_relevance},${s.tokens_used},${s.utilisation_pct},${s.relevance_per_1k_tokens},${s.cost_per_10k_requests_usd},${s.duplicate_waste_tokens},${s.high_relevance_dropped}\n`;}
+ download("contextpack-report.csv",csv,"text/csv");};
+$("copyReport").onclick=()=>lastResult&&copyText(reportMd(),"Report copied.");
+$("copyPython").onclick=()=>copyText(PYTHON_SNIPPET,"Python packer copied — drop it into your agent.");
+$("shareLink").onclick=()=>{
+ const encoded=btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+ copyText(location.origin+location.pathname+"#s="+encoded,"Share link copied — it restores these exact inputs.");};
+$("serverCheck").onclick=async()=>{
+ if(!lastResult)return;
+ $("serverResult").textContent="Asking the server…";
+ try{
+  const res=await fetch("/api/pack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(state)});
+  const data=await res.json();
+  if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
+  let maxDiff=0;
+  for(const k of ["naive","density","optimal","mmr"])
+   maxDiff=Math.max(maxDiff,Math.abs(data.strategies[k].effective_relevance-lastResult.strategies[k].effective_relevance),
+    Math.abs(data.strategies[k].tokens_used-lastResult.strategies[k].tokens_used));
+  $("serverResult").textContent=maxDiff===0
+   ?"✓ Server engine agrees exactly with your browser on all four methods."
+   :"Server differs by "+maxDiff+" — please report this.";
+ }catch(e){$("serverResult").textContent="Server check failed: "+e.message;}};
+/* ---- boot: share link wins over the default preset ---- */
+(function boot(){
+ if(location.hash.startsWith("#s=")){
+  try{state=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
+   syncControls();renderItems();update();return;}catch(e){/* fall through */}}
+ loadPreset("Support agent");
+})();
+</script>
+</body>
+</html>
