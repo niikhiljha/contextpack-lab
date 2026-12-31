@@ -1,57 +1,59 @@
 # ContextPack Lab
 
-**Live: https://contextpack-lab.vercel.app**
+Give your AI only the information it needs.
 
-Your AI can only read so much at once. When documents, chat history, tool
-results and memory add up to more than the token budget, something has to be
-left out — and *what* you leave out decides answer quality and cost.
-ContextPack Lab packs the most useful pieces into the budget four different
-ways and proves which method wins on your numbers.
+**Live demo: https://contextpack-lab.vercel.app**
+
+Imagine you have a small bag before an exam and 12 books in front of you.
+They will not all fit. You pack the books that help you score the most. You
+never pack two copies of the same book. Working with an AI is much the
+same. Space is limited. Information is not. ContextPack Lab shows which
+pieces are worth packing and what to leave out.
 
 ## The four methods
 
 | Method | Idea |
 |---|---|
-| **Naive top-k** | Highest relevance first — what most RAG pipelines do today. Ignores duplicates. |
-| **Value density** | Most relevance per token first. Small, sharp pieces win. |
-| **Exact optimum** | Group-aware knapsack solved exactly by dynamic programming over relevance value. Provably the most effective relevance that fits. |
-| **MMR diversity** | Relevance minus a penalty for repeating the same kind of piece (λ adjustable). |
+| **Naive top-k** | Highest relevance first. This is what most retrieval pipelines do today. It ignores duplicates. |
+| **Value density** | Most relevance per token first. Small and sharp pieces win. |
+| **Exact optimum** | A solver finds the most effective relevance that fits. The result is exact. |
+| **MMR diversity** | Relevance minus a penalty for repeating the same kind of piece. |
 
 Key details:
 
-- **Effective relevance** counts a near-duplicate group once (its best member).
-  A second copy of the same policy adds tokens, not knowledge — naive top-k's
-  inflated total is exposed, with the duplicate waste in tokens.
-- **Pinned pieces** (system-critical memory, repo map, brief) are always in;
-  a stronger duplicate of a pinned piece only counts its incremental gain.
-- **Suggested reading order** puts the strongest pieces at the start and end
-  of the context and the weakest in the middle ("lost in the middle"
-  mitigation).
-- Cost per request and per 10k requests at your input price, relevance per
-  1k tokens, budget utilisation, high-relevance drops.
-- Four presets (support agent, coding agent, research agent, long chat
-  memory), fully editable pieces, randomiser, paste-text token estimator,
-  JSON/CSV/Markdown export, copyable Python packer, share links that restore
-  the exact inputs, and a server cross-check button.
+- Effective relevance counts a duplicate group once. A second copy of the
+  same policy adds tokens. It does not add knowledge.
+- Pinned pieces are always included. A stronger duplicate of a pinned piece
+  only counts the extra gain.
+- The suggested reading order puts strong pieces at the start and end. Weak
+  pieces sit in the middle.
+- The page shows cost per request and cost per 10k requests. It also shows
+  budget use and strong pieces that were dropped.
+- Presets cover a support agent and a coding agent. Research work and long
+  chat memory are included too.
+- Every piece can be edited. You can add random pieces or paste text to
+  estimate its size. Reports can be downloaded or copied. A Python packer
+  and a share link are included. One button checks the page against the
+  server API.
 
-## Architecture
+## How it is built
 
-One engine, three runtimes — identical results, verified by parity tests:
+The same engine runs in three places. Results match across all three.
 
-- `index.html` — the whole UI plus the engine in vanilla JS (no build step)
-- `api/pack.py` — Vercel serverless function (`POST /api/pack`)
-- `backend/engine.py` + `backend/main.py` — the same engine behind FastAPI
+- `index.html` holds the full page and the browser engine.
+- `api/pack.py` is the Vercel serverless function for `POST /api/pack`.
+- `backend/engine.py` and `backend/main.py` run the same engine behind
+  FastAPI.
 
 ```bash
 pip install -r requirements.txt
-uvicorn backend.main:app --reload   # POST /pack, GET /health
-python -m pytest tests/ -q          # 19 tests
+uvicorn backend.main:app --reload
+python -m pytest tests/ -q
 ```
 
-The exact solver is a DP over total relevance value (0–100 per piece), not
-over tokens, so it stays fast even with a 256k window. Optimality is verified
-against brute force on random inputs in the test suite, and the browser
-engine is checked for exact parity with the Python engine.
+The exact solver works over relevance value from 0 to 100 per piece. That
+keeps it fast even with a large window. Tests check it against brute force
+on random inputs.
 
 ## API
 
@@ -64,5 +66,4 @@ curl -X POST https://contextpack-lab.vercel.app/api/pack \
                 {"name":"Order status","kind":"tool","tokens":1800,"relevance":85}]}'
 ```
 
-Built by **Nikhil Kumar Jha**, Software Engineer — Python, FastAPI, LangGraph,
-Graph RAG, MCP and AWS. MIT licensed.
+Built by **Nikhil Kumar Jha**, Software Engineer. MIT licensed.

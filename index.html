@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ContextPack Lab — AI ko sirf kaam ki baatein bhejo, faltu bojh hatao</title>
-<meta name="description" content="AI ko sirf kaam ki baatein bhejo, faltu bojh hatao. Ek click me dekho limited jagah me sabse kaam ki jaankari kaise fit hogi.">
+<title>ContextPack Lab: Give your AI only what it needs</title>
+<meta name="description" content="See which pieces of information are worth giving your AI when space is limited. Try a ready made example in one click.">
 <style>
 :root{--bg:#0b0f17;--panel:#121826;--panel2:#171f31;--line:#26314a;--text:#e8edf7;--muted:#93a1bb;--accent:#5eead4;--accent2:#818cf8;--warn:#fbbf24;--bad:#f87171;--good:#34d399}
 *{box-sizing:border-box;min-width:0}
@@ -82,34 +82,33 @@ a{color:var(--accent)}
 .meaning b{color:var(--accent)}
 button{min-height:44px}
 @media(max-width:640px){.tablewrap{overflow-x:visible}#itemsBody tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--panel2)}#itemsBody td{display:block;border:none;padding:0}#itemsBody td:first-child{grid-column:1/-1}#itemsBody td::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}#itemsBody td input.name{min-width:0;width:100%}#itemsBody td input[type=number]{width:100%}#itemsBody td input.group{width:100%}thead{display:none}.del{min-height:44px;min-width:44px;font-size:20px}}
-@media(max-width:520px){.example{font-size:15px;padding:12px 14px}.trybtn{width:100%}h1{font-size:30px}.lede{font-size:15.5px}input,select{min-height:44px}input[type=range]{height:36px}.row>*{flex:1 1 42%}}
+@media(max-width:520px){.bar div{font-size:0;padding:8px 0}.example{font-size:15px;padding:12px 14px}.trybtn{width:100%}h1{font-size:30px}.lede{font-size:15.5px}input,select{min-height:44px}input[type=range]{height:36px}.row>*{flex:1 1 42%}}
 
 </style>
 </head>
 <body>
 <div class="wrap">
-  <span class="tag">ContextPack Lab · AI ka bag sahi se pack karo</span>
-  <h1>AI ko sirf <span class="grad">kaam ki baatein</span> bhejo, faltu bojh hatao</h1>
-  <p class="lede">AI ek baar me limited hi padh sakta hai — jaise ek chhota bag. Saari files, purani chat aur reports usme nahi aati. Ye page dikhata hai us chhote bag me sabse kaam ki baatein kaise bhari jayein, aur kya bahar chhodna sahi rahega.</p>
-  <div class="example"><b>Maan lo tumhare paas</b> exam se pehle ek chhota bag hai aur saamne 12 kitaabein padi hain — sab nahi aayengi. Samajhdari ye hai ki wahi kitaabein rakho jinse sabse zyada number aayenge, aur ek hi kitaab ki do copy kabhi mat rakho. AI ke saath bhi bilkul yehi hota hai: jagah kam, jaankari zyada. Neeche ek click me dekho kaunsi baatein bag me gayi aur kaunsi bahar reh gayi.
-  <span class="en">In short: your AI can only read a limited amount at once, like a small bag — this shows which pieces of information are worth packing in, and what to leave out.</span></div>
-  <p class="trylabel">👇 Ek click me try karo — kuch type nahi karna</p>
-  <button class="primary trybtn" id="btnTry" type="button">▶ Example chalao: customer-care wala bag</button>
+  <span class="tag">ContextPack Lab</span>
+  <h1>Give your AI only the <span class="grad">information it needs</span>.</h1>
+  <p class="lede">An AI can read only a limited amount at one time. Think of it as a small bag. Your files and old chats will not all fit. This page shows which pieces are worth putting in the bag. It also shows what to leave out.</p>
+  <div class="example"><b>Imagine you have</b> a small bag before an exam and 12 books in front of you. They will not all fit. You pack the books that help you score the most. You never pack two copies of the same book. Working with an AI is much the same. Space is limited. Information is not. Try the example below to see what goes in and what stays out.</div>
+  <p class="trylabel">Try it in one click. No typing needed.</p>
+  <button class="primary trybtn" id="btnTry" type="button">Try the example: customer support</button>
 
   <div class="grid">
     <div>
       <section class="card">
-        <h2>1 · Ek situation chuno</h2>
-        <p class="sub">Or edit everything below — it all recalculates live.</p>
+        <h2>1. Pick a situation</h2>
+        <p class="sub">You can also edit everything below. The results update at once.</p>
         <div class="row" id="presets"></div>
         <div class="row" style="margin-top:10px">
-          <button id="randomise" type="button">🎲 Randomise items</button>
+          <button id="randomise" type="button">Random items</button>
           <button id="addItem" type="button">+ Add item</button>
         </div>
       </section>
 
       <section class="card">
-        <h2>2 · The budget</h2>
+        <h2>2. The budget</h2>
         <p class="sub">What is left for context after the system prompt and the reply?</p>
         <label>Context window <span class="val" id="windowVal"></span></label>
         <input type="range" id="window" min="4000" max="256000" step="1000">
@@ -122,16 +121,16 @@ button{min-height:44px}
         <label>Input price, USD per 1M tokens</label>
         <input type="number" id="price" min="0" step="0.1">
         <dl class="kv" style="margin-top:14px">
-          <dt>Usable context budget</dt><dd id="kvBudget">–</dd>
-          <dt>Candidates total</dt><dd id="kvCandidates">–</dd>
-          <dt>Pinned (always in)</dt><dd id="kvPinned">–</dd>
+          <dt>Usable context budget</dt><dd id="kvBudget">-</dd>
+          <dt>Candidates total</dt><dd id="kvCandidates">-</dd>
+          <dt>Pinned (always in)</dt><dd id="kvPinned">-</dd>
         </dl>
       </section>
 
       <section class="card">
         <h2>Paste text, get its token size</h2>
-        <p class="sub">Rough estimate (≈4 characters per token). Adds it as a candidate item.</p>
-        <textarea id="pasteText" rows="4" placeholder="Paste a document chunk, tool result or chat excerpt…"></textarea>
+        <p class="sub">This is a rough estimate of about 4 characters per token. It adds the text as a candidate piece.</p>
+        <textarea id="pasteText" rows="4" placeholder="Paste a document section or part of a chat here"></textarea>
         <div class="row" style="margin-top:9px">
           <span class="legend" id="pasteEstimate">0 tokens estimated</span>
           <button id="pasteAdd" type="button" class="primary">Add as item</button>
@@ -142,8 +141,8 @@ button{min-height:44px}
     <div>
       <div class="err" id="errBox" role="alert"></div>
       <section class="card">
-        <h2>3 · Candidate pieces</h2>
-        <p class="sub">Relevance 0–100 is your retrieval score. Same <b>group</b> = near-duplicates (smart methods keep only one). <b>Pin</b> = must always be included.</p>
+        <h2>3. Candidate pieces</h2>
+        <p class="sub">Relevance runs from 0 to 100. It is your retrieval score. Pieces with the same <b>group</b> are near duplicates. Smart methods keep only one. <b>Pin</b> means a piece must always be included.</p>
         <div class="tablewrap"><table>
           <thead><tr><th>Piece</th><th>Kind</th><th>Tokens</th><th>Relevance</th><th>Group</th><th>Pin</th><th></th></tr></thead>
           <tbody id="itemsBody"></tbody>
@@ -151,8 +150,8 @@ button{min-height:44px}
       </section>
 
       <section class="card">
-        <h2>4 · Four ways to pack it</h2>
-        <p class="sub">Click a method to inspect exactly what it kept and dropped.</p>
+        <h2>4. Four ways to pack it</h2>
+        <p class="sub">Click a method to see exactly what it kept and what it dropped.</p>
         <div class="meaning" id="meaningBox"></div>
         <div class="verdict" id="verdict"></div>
         <div class="strats" id="strats"></div>
@@ -168,13 +167,13 @@ button{min-height:44px}
         <h3 style="font-size:15px;margin:12px 0 2px">Left out</h3>
         <div class="chips" id="droppedChips"></div>
         <h3 style="font-size:15px;margin:16px 0 2px">Suggested reading order</h3>
-        <p class="sub">Models pay most attention to the start and end of the context, so the strongest pieces go there and the weakest sit in the middle.</p>
+        <p class="sub">Models pay most attention to the start and end of the context. The strongest pieces go there. The weakest sit in the middle.</p>
         <ol class="order" id="orderList"></ol>
       </section>
 
       <section class="card">
         <h2>Take it with you</h2>
-        <p class="sub">Exports carry the full comparison. The Python snippet is a drop-in packer for your own agent.</p>
+        <p class="sub">Exports carry the full comparison. The Python snippet is a ready-to-use packer for your own agent.</p>
         <div class="row">
           <button id="dlJson" type="button">Download JSON</button>
           <button id="dlCsv" type="button">Download CSV</button>
@@ -194,9 +193,9 @@ button{min-height:44px}
   </div>
 
   <footer>
-    Built by Nikhil Kumar Jha, Software Engineer. Same engine in the browser, the
-    <a href="/api/pack">serverless API</a> and a FastAPI backend in the repo.
-    Exact packing is a group-aware knapsack solved by dynamic programming over relevance value.
+    Built by Nikhil Kumar Jha, Software Engineer. The same engine runs in the browser and the
+    <a href="/api/pack">serverless API</a>. A FastAPI backend is in the repo.
+    The exact method accounts for duplicate groups. It solves the packing problem over relevance value.
   </footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -207,7 +206,7 @@ const KIND_COLOR={document:"#5eead4",history:"#818cf8",tool:"#fbbf24",memory:"#f
 const STRAT_META={
  naive:{name:"Naive top-k",desc:"Highest relevance first. What most RAG pipelines do today."},
  density:{name:"Value density",desc:"Most relevance per token first. Small, sharp pieces win."},
- optimal:{name:"Exact optimum",desc:"Knapsack DP: provably the most relevance that fits."},
+ optimal:{name:"Exact optimum",desc:"Exact solver. It finds the best relevance that fits."},
  mmr:{name:"MMR diversity",desc:"Relevance minus a penalty for repeating the same kind."}};
 const PRESETS={
  "Support agent":{window_tokens:32000,system_tokens:1200,output_reserve:2000,mmr_lambda:.35,price_per_million:3,items:[
@@ -237,7 +236,7 @@ const PRESETS={
   ["Shared document","document",4700,77,0,""],["Old preferences note","memory",900,44,0,""]]}};
 let state=null, selected="optimal", lastResult=null;
 const $=id=>document.getElementById(id);
-const fmt=n=>Math.round(n).toLocaleString("en-IN");
+const fmt=n=>Math.round(n).toLocaleString("en-US");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
 function loadPreset(name){
@@ -330,7 +329,7 @@ function pack(s){
   if(names.has(it.name))throw new Error("Duplicate piece name: "+it.name);
   names.add(it.name);
   if(!(it.tokens>0))throw new Error(it.name+": tokens must be positive.");
-  if(it.relevance<0||it.relevance>100)throw new Error(it.name+": relevance must be 0–100.");}
+  if(it.relevance<0||it.relevance>100)throw new Error(it.name+": relevance must be from 0 to 100.");}
  const pinned=s.items.filter(i=>i.pinned),optional=s.items.filter(i=>!i.pinned);
  const pinnedTokens=pinned.reduce((a,i)=>a+i.tokens,0);
  const pinnedGroups=new Map(pinned.filter(i=>i.group).map(i=>[i.group,i.relevance]));
@@ -363,7 +362,7 @@ function renderItems(){
    <td data-label="Kind"><select aria-label="Kind">${KINDS.map(k=>`<option ${k===it.kind?"selected":""}>${k}</option>`).join("")}</select></td>
    <td data-label="Tokens"><input type="number" min="1" step="100" value="${it.tokens}" aria-label="Tokens"></td>
    <td data-label="Relevance"><input type="number" min="0" max="100" value="${it.relevance}" aria-label="Relevance"></td>
-   <td data-label="Group (duplicates)"><input class="group" value="${esc(it.group)}" placeholder="—" aria-label="Duplicate group"></td>
+   <td data-label="Group (duplicates)"><input class="group" value="${esc(it.group)}" placeholder="Group name" aria-label="Duplicate group"></td>
    <td data-label="Pin (always in)"><input type="checkbox" ${it.pinned?"checked":""} aria-label="Pinned"></td>
    <td data-label="Remove"><button class="del" type="button" title="Remove">×</button></td>`;
   const [nameEl,kindEl,tokEl,relEl,groupEl,pinEl]=tr.querySelectorAll("input,select");
@@ -391,15 +390,15 @@ function update(){
  const rec=r.strategies[r.recommended],nv=r.naive_vs_recommended;
  $("verdict").innerHTML=r.pinned_overflow
   ?`<b>Pinned pieces alone overflow the budget</b> by ${fmt(r.pinned_tokens-r.budget_tokens)} tokens. Unpin something or widen the window.`
-  :`Recommended: <b>${STRAT_META[r.recommended].name}</b> — effective relevance <b>${rec.effective_relevance}</b> in ${fmt(rec.tokens_used)} tokens.`+
+  :`Recommended: <b>${STRAT_META[r.recommended].name}</b>. Effective relevance is <b>${rec.effective_relevance}</b> in ${fmt(rec.tokens_used)} tokens.`+
    (nv.relevance_gain>0?` That is <b>+${nv.relevance_gain} relevance</b> over naive top-k`:" Naive top-k already matches it")+
    (nv.tokens_saved>0?`, using ${fmt(nv.tokens_saved)} fewer tokens (saves $${nv.cost_saved_per_10k_usd.toLocaleString("en-US")} per 10k requests).`:
     nv.tokens_saved<0?`, using ${fmt(-nv.tokens_saved)} more of the budget you already pay to reserve.`:" at the same token cost.");
  const keptCount=rec.picked.length;
  $("meaningBox").innerHTML=r.pinned_overflow
-  ?`<b>Iska matlab hai:</b> jo baatein tumne "hamesha rakho" bolkar bandhi hain, wahi bag se badi pad gayi hain. Pehle unme se kuch hatao, tabhi baaki kaam ki baatein aa payengi.`
-  :`<b>Iska matlab hai:</b> kul ${r.candidate_count} baaton me se sirf <b>${keptCount} sabse kaam ki baatein bag me gayi</b> aur ${r.candidate_count-keptCount} bahar reh gayi — kyunki bag chhota hai. Sahi chunav se AI ko wahi milega jo jawab ke liye chahiye, faltu bojh aur dohraayi hui baatein nahi.`+
-   (r.strategies.naive.duplicate_waste_tokens>0&&rec.duplicate_waste_tokens===0?` Aam tareeke se pack karte to ${fmt(r.strategies.naive.duplicate_waste_tokens)} jagah ek hi baat ki do copy me barbaad hoti — samajhdar chunav ne woh bacha li.`:"");
+  ?`<b>What this means:</b> the pieces you marked as always included are bigger than the bag itself. Remove some of them first. Then the other useful pieces can fit.`
+  :`<b>What this means:</b> only <b>${keptCount} of your ${r.candidate_count} pieces fit in the bag</b>. The rest stay out because space is limited. A good choice gives the AI what it needs to answer well. It leaves out extra weight and repeated information.`+
+   (r.strategies.naive.duplicate_waste_tokens>0&&rec.duplicate_waste_tokens===0?` The usual method would waste ${fmt(r.strategies.naive.duplicate_waste_tokens)} tokens on two copies of the same piece. The smarter choice saves that space.`:"");
  const box=$("strats");box.innerHTML="";
  for(const key of ["naive","density","optimal","mmr"]){
   const s=r.strategies[key],b=document.createElement("button");
@@ -411,21 +410,21 @@ function update(){
    ${s.relevance_per_1k_tokens} relevance per 1k tokens<br>
    $${s.cost_per_10k_requests_usd.toLocaleString("en-US")} per 10k requests
    ${s.duplicate_waste_tokens?`<br><span style="color:var(--warn)">⚠ ${fmt(s.duplicate_waste_tokens)} tokens on duplicates</span>`:""}
-   ${s.high_relevance_dropped?`<br><span style="color:var(--bad)">${s.high_relevance_dropped} high-relevance piece(s) dropped</span>`:""}</div>`;
+   ${s.high_relevance_dropped?`<br><span style="color:var(--bad)">${s.high_relevance_dropped} strong piece${s.high_relevance_dropped>1?"s":""} dropped</span>`:""}</div>`;
   b.onclick=()=>{selected=key;update();};
   box.appendChild(b);}
  inspect(r);
 }
 function inspect(r){
  const s=r.strategies[selected],byName=new Map(state.items.map(i=>[i.name,i]));
- $("inspectTitle").textContent="Inside the pack — "+STRAT_META[selected].name;
+ $("inspectTitle").textContent="Inside the pack: "+STRAT_META[selected].name;
  $("inspectSub").textContent=`${s.picked.length} of ${r.candidate_count} pieces kept · ${fmt(s.tokens_used)} tokens · $${s.cost_per_request_usd} per request at your price.`;
  const bar=$("packBar");bar.innerHTML="";
  for(const name of s.picked){
   const it=byName.get(name),d=document.createElement("div");
   d.style.width=(100*it.tokens/r.budget_tokens)+"%";
   d.style.background=KIND_COLOR[it.kind];
-  d.title=`${it.name} — ${fmt(it.tokens)} tokens, relevance ${it.relevance}`;
+  d.title=`${it.name}: ${fmt(it.tokens)} tokens, relevance ${it.relevance}`;
   d.textContent=it.tokens/r.budget_tokens>0.09?it.name:"";
   bar.appendChild(d);}
  const free=r.budget_tokens-s.tokens_used;
@@ -435,11 +434,11 @@ function inspect(r){
  const chip=(name,out)=>{const it=byName.get(name);
   return `<span class="chip${out?" out":""}">${esc(name)} <span class="r">${it.relevance}</span> · ${fmt(it.tokens)} tok${it.pinned?" · 📌":""}</span>`;};
  $("keptChips").innerHTML=s.picked.map(n=>chip(n,false)).join("")||'<span class="legend">Nothing fits.</span>';
- $("droppedChips").innerHTML=s.dropped.map(n=>chip(n,true)).join("")||'<span class="legend">Nothing left out — everything fits.</span>';
+ $("droppedChips").innerHTML=s.dropped.map(n=>chip(n,true)).join("")||'<span class="legend">Nothing was left out. Everything fits.</span>';
  const order=selected===r.recommended?r.suggested_order
   :suggestedOrder(s.picked.map(n=>byName.get(n)));
  $("orderList").innerHTML=order.map(n=>{const it=byName.get(n);
-  return `<li>${esc(n)} <span class="legend">— relevance ${it.relevance}, ${fmt(it.tokens)} tokens</span></li>`;}).join("");
+  return `<li>${esc(n)} <span class="legend">Relevance ${it.relevance}, ${fmt(it.tokens)} tokens</span></li>`;}).join("");
 }
 function download(name,text,type){
  const a=document.createElement("a");
@@ -447,7 +446,7 @@ function download(name,text,type){
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast("Downloaded "+name);}
 async function copyText(text,msg){
  try{await navigator.clipboard.writeText(text);toast(msg);}
- catch(e){toast("Copy blocked by the browser — use a download instead.");}}
+ catch(e){toast("Copy was blocked by the browser. Use a download instead.");}}
 function reportMd(){
  const r=lastResult;if(!r)return "";
  let md=`# ContextPack Lab report\n\nBudget ${fmt(r.budget_tokens)} tokens · ${r.candidate_count} candidates (${fmt(r.candidate_tokens)} tokens) · recommended: **${STRAT_META[r.recommended].name}**\n\n| Method | Relevance | Tokens | % budget | Rel/1k | $/10k req | Duplicate waste |\n|---|---|---|---|---|---|---|\n`;
@@ -499,7 +498,7 @@ $("randomise").onclick=()=>{
  state.items=shuffled.map((name,i)=>({name,kind:KINDS[Math.floor(Math.random()*KINDS.length)],
   tokens:300+Math.floor(Math.random()*9000),relevance:25+Math.floor(Math.random()*75),
   pinned:i===0,group:Math.random()<.25?"dup-"+Math.floor(Math.random()*3):""}));
- renderItems();update();toast("Random pieces generated — watch the methods diverge.");};
+ renderItems();update();toast("Random pieces are ready. Watch how the methods differ.");};
 function estimateTokens(text){return Math.max(0,Math.round(text.length/4));}
 $("pasteText").oninput=e=>{$("pasteEstimate").textContent=fmt(estimateTokens(e.target.value))+" tokens estimated";};
 $("pasteAdd").onclick=()=>{
@@ -508,7 +507,7 @@ $("pasteAdd").onclick=()=>{
  let n=1;while(state.items.some(i=>i.name==="Pasted text "+n))n++;
  state.items.push({name:"Pasted text "+n,kind:"document",tokens:Math.max(1,estimateTokens(text)),relevance:70,pinned:false,group:""});
  $("pasteText").value="";$("pasteEstimate").textContent="0 tokens estimated";
- renderItems();update();toast("Added as a candidate piece — set its relevance.");};
+ renderItems();update();toast("Added as a candidate piece. Set its relevance.");};
 $("dlJson").onclick=()=>lastResult&&download("contextpack-report.json",JSON.stringify({input:state,result:lastResult},null,2),"application/json");
 $("dlMd").onclick=()=>lastResult&&download("contextpack-report.md",reportMd(),"text/markdown");
 $("dlCsv").onclick=()=>{if(!lastResult)return;
@@ -517,10 +516,10 @@ $("dlCsv").onclick=()=>{if(!lastResult)return;
   csv+=`${k},${s.effective_relevance},${s.tokens_used},${s.utilisation_pct},${s.relevance_per_1k_tokens},${s.cost_per_10k_requests_usd},${s.duplicate_waste_tokens},${s.high_relevance_dropped}\n`;}
  download("contextpack-report.csv",csv,"text/csv");};
 $("copyReport").onclick=()=>lastResult&&copyText(reportMd(),"Report copied.");
-$("copyPython").onclick=()=>copyText(PYTHON_SNIPPET,"Python packer copied — drop it into your agent.");
+$("copyPython").onclick=()=>copyText(PYTHON_SNIPPET,"Python packer copied. You can use it in your agent.");
 $("shareLink").onclick=()=>{
  const encoded=btoa(unescape(encodeURIComponent(JSON.stringify(state))));
- copyText(location.origin+location.pathname+"#s="+encoded,"Share link copied — it restores these exact inputs.");};
+ copyText(location.origin+location.pathname+"#s="+encoded,"Share link copied. It restores these exact inputs.");};
 $("serverCheck").onclick=async()=>{
  if(!lastResult)return;
  $("serverResult").textContent="Asking the server…";
@@ -534,7 +533,7 @@ $("serverCheck").onclick=async()=>{
     Math.abs(data.strategies[k].tokens_used-lastResult.strategies[k].tokens_used));
   $("serverResult").textContent=maxDiff===0
    ?"✓ Server engine agrees exactly with your browser on all four methods."
-   :"Server differs by "+maxDiff+" — please report this.";
+   :"The server differs by "+maxDiff+". Please report this.";
  }catch(e){$("serverResult").textContent="Server check failed: "+e.message;}};
 /* ---- boot: share link wins over the default preset ---- */
 (function boot(){
